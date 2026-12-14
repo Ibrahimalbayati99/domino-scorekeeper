@@ -1,3 +1,4 @@
+
 name: Build Android APK
 
 on:
@@ -8,23 +9,40 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
       - name: Extract project
         run: |
-          mkdir project
+          mkdir -p project
           unzip -q DominoProject.zip -d project
 
       - name: Build APK
+        shell: bash
         run: |
-          cd project
-          DIR=$(find . -name gradlew -type f | head -1)
-          chmod 755 "$DIR/gradlew"
-          cd "$(dirname "$DIR")"
-          bash ./gradlew assembleDebug
+          GRADLEW=$(find project -type f -name gradlew -print -quit)
 
-      - uses: actions/upload-artifact@v4
+          if [ -z "$GRADLEW" ]; then
+            echo "Gradle wrapper not found"
+            exit 1
+          fi
+
+          chmod +x "$GRADLEW"
+          cd "$(dirname "$GRADLEW")"
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: Domino-APK
           path: project/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          
