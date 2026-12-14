@@ -26,17 +26,14 @@ jobs:
           unzip -q DominoProject.zip -d project
 
       - name: Build APK
-        shell: bash
         run: |
-          GRADLEW=$(find project -type f -name gradlew -print -quit)
-
+          GRADLEW="$(find "$GITHUB_WORKSPACE/project" -type f -name gradlew -print -quit)"
           if [ -z "$GRADLEW" ]; then
             echo "Gradle wrapper not found"
             exit 1
           fi
-
-          chmod +x "$GRADLEW"
           cd "$(dirname "$GRADLEW")"
+          chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK
