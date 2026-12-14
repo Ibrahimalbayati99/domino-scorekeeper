@@ -20,7 +20,7 @@ jobs:
         run: |
           cd project
           DIR=$(find . -name gradlew -type f | head -1)
-          chmod +x "$DIR"
+          chmod 755 "$DIR/gradlew"
           cd "$(dirname "$DIR")"
           bash ./gradlew assembleDebug
 
