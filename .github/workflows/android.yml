@@ -53,7 +53,9 @@ jobs:
               --output "$WRAPPER_JAR"
           fi
           test -s "$WRAPPER_JAR"
-          ls -lh "$WRAPPER_JAR"
+          chmod 644 "$WRAPPER_JAR"
+          ls -l "$WRAPPER_JAR"
+          test -r "$WRAPPER_JAR"
 
       - name: Build debug APK
         run: |
