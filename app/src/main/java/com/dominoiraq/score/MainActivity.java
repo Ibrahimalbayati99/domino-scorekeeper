@@ -25,7 +25,7 @@ public class MainActivity extends Activity {
     ArrayList<String> history = new ArrayList<>();
     SharedPreferences prefs;
     int target = 101;
-    int bg = Color.rgb(8, 39, 32), panel = Color.rgb(19, 62, 51), gold = Color.rgb(232,190,90);
+    int bg = Color.rgb(10, 14, 22), panel = Color.rgb(25, 31, 43), gold = Color.rgb(232,176,65);
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
@@ -49,8 +49,8 @@ public class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(bg);
         LinearLayout root=column(); root.setPadding(18,22,18,24); root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         scroll.addView(root); setContentView(scroll);
-        TextView title=text("🁣  حسّابة الدومينو",27,Color.WHITE,true); root.addView(title);
-        TextView sub=text("حساب نقاط الفريقين بسهولة",14,0xFFB9D4CA,false); root.addView(sub);
+        TextView title=text("🁣  حساب الدومنه",27,Color.WHITE,true); root.addView(title);
+        TextView sub=text("حاسبة نقاط الدومينو",14,0xFFD8C18F,false); root.addView(sub);
         addGap(root,18);
         TextView targetLabel=text("نقاط الفوز",17,Color.WHITE,true); root.addView(targetLabel);
         targetGroup=new RadioGroup(this); targetGroup.setOrientation(RadioGroup.HORIZONTAL); targetGroup.setGravity(Gravity.CENTER);
@@ -67,12 +67,12 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1); cp.setMargins(5,0,5,0); teams.addView(card,cp);
             names[i]=new EditText(this); names[i].setSingleLine(true); names[i].setTextColor(Color.WHITE); names[i].setHintTextColor(0xFFB9D4CA);
             names[i].setHint("اسم الفريق "+(i+1)); names[i].setText(prefs.getString("name"+i,"")); names[i].setTextSize(16); names[i].setGravity(Gravity.CENTER);
-            names[i].setBackground(shape(0xFF285D4E,14)); names[i].setPadding(5,8,5,8); card.addView(names[i],new LinearLayout.LayoutParams(-1,ViewGroup.LayoutParams.WRAP_CONTENT));
+            names[i].setBackground(shape(0xFF30394B,14)); names[i].setPadding(5,8,5,8); card.addView(names[i],new LinearLayout.LayoutParams(-1,ViewGroup.LayoutParams.WRAP_CONTENT));
             scoreViews[i]=text("0",42,gold,true); card.addView(scoreViews[i]);
             TextView label=text("الفريق "+(i+1),13,0xFFB9D4CA,false); card.addView(label);
             Button plus=button("إضافة النقاط",0xFFDAAE4F,Color.BLACK); card.addView(plus,new LinearLayout.LayoutParams(-1,ViewGroup.LayoutParams.WRAP_CONTENT));
             plus.setOnClickListener(v->change(team,1));
-            Button minus=button("خصم النقاط",0xFF356E5D,Color.WHITE); card.addView(minus,new LinearLayout.LayoutParams(-1,ViewGroup.LayoutParams.WRAP_CONTENT));
+            Button minus=button("خصم النقاط",0xFF465064,Color.WHITE); card.addView(minus,new LinearLayout.LayoutParams(-1,ViewGroup.LayoutParams.WRAP_CONTENT));
             minus.setOnClickListener(v->change(team,-1));
         }
         addGap(root,16);
@@ -87,6 +87,8 @@ public class MainActivity extends Activity {
         historyBox=column(); historyBox.setBackground(shape(panel,16)); historyBox.setPadding(12,8,12,8); root.addView(historyBox);
         addGap(root,14);
         Button reset=button("بدء مباراة جديدة",0xFF9B443B,Color.WHITE); root.addView(reset,new LinearLayout.LayoutParams(-1,ViewGroup.LayoutParams.WRAP_CONTENT));
+        addGap(root,18);
+        TextView footer=text("صنع في طوزخورماتو",15,0xFFE8B041,true); root.addView(footer);
         reset.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("مباراة جديدة").setMessage("هل تريد تصفير نقاط الفريقين؟").setNegativeButton("إلغاء",null).setPositiveButton("تصفير",(d,w)->{scores[0]=scores[1]=0;history.clear();save();refresh();}).show());
         names[0].addTextChangedListener(watcher(0)); names[1].addTextChangedListener(watcher(1));
     }
