@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
         scores[0]=prefs.getInt("s0",0); scores[1]=prefs.getInt("s1",0); target=prefs.getInt("target",151);
         buildUi(); refresh();
     }
+    int dp(float value){ return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
     GradientDrawable shape(int color,int stroke,int radius){
         GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(radius);
         if(stroke!=0)d.setStroke(2,stroke); return d;
@@ -46,22 +47,22 @@ public class MainActivity extends Activity {
     }
     LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
     LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(0);l.setGravity(Gravity.CENTER);return l;}
-    void gap(LinearLayout l,int h){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,h));}
+    void gap(LinearLayout l,int h){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(dp(1),dp(h)));}
     LinearLayout.LayoutParams weight(){return new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1);}
     TextView action(String label,int size){
-        TextView t=txt(label,size,Color.WHITE,true); t.setPadding(8,12,8,12);
+        TextView t=txt(label,size,Color.WHITE,true); t.setPadding(dp(8),dp(12),dp(8),dp(12));
         t.setBackground(shape(0xFF111A25,0xFF68717D,18)); return t;
     }
     void buildUi(){
         ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(bg);
-        LinearLayout root=col(); root.setPadding(12,12,12,18); root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        LinearLayout root=col(); root.setPadding(dp(12),dp(12),dp(12),dp(18)); root.setOnApplyWindowInsetsListener((v,insets)->{ v.setPadding(dp(12), insets.getSystemWindowInsetTop()+dp(12), dp(12), insets.getSystemWindowInsetBottom()+dp(18)); return insets; }); root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         scroll.addView(root); setContentView(scroll);
 
         LinearLayout top=row();
-        TextView settings=txt("⚙",27,gold,true); top.addView(settings,new LinearLayout.LayoutParams(48,48));
-        TextView title=txt("🁣  حساب الدومنه  🁣",27,0xFFFFE6B4,true);
-        top.addView(title,new LinearLayout.LayoutParams(0,54,1));
-        TextView info=txt("ⓘ",25,Color.WHITE,true); top.addView(info,new LinearLayout.LayoutParams(42,48));
+        TextView settings=txt("⚙",27,gold,true); top.addView(settings,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        TextView title=txt("🁣  حساب الدومنه  🁣",24,0xFFFFE6B4,true);
+        top.addView(title,new LinearLayout.LayoutParams(dp(0),dp(54),1));
+        TextView info=txt("ⓘ",25,Color.WHITE,true); top.addView(info,new LinearLayout.LayoutParams(dp(42),dp(48)));
         root.addView(top);
         TextView section=txt("━━  إعداد المباراة  ━━",18,gold,true); root.addView(section);
         gap(root,8);
@@ -69,18 +70,18 @@ public class MainActivity extends Activity {
         for(int i=0;i<2;i++){
             final int k=i;
             LinearLayout line=row(); root.addView(line);
-            line.addView(txt("👥 اسم الفريق "+(i+1),15,Color.WHITE,true),new LinearLayout.LayoutParams(0,48,1));
+            line.addView(txt("👥 اسم الفريق "+(i+1),15,Color.WHITE,true),new LinearLayout.LayoutParams(dp(0),dp(48),1));
             names[i]=new EditText(this); names[i].setSingleLine(true); names[i].setTextSize(16);
             names[i].setTextColor(Color.WHITE); names[i].setHintTextColor(0xFF9CA6B2);
             names[i].setHint(i==0?"فريق أبو ورده":"فريق السادة"); names[i].setGravity(Gravity.CENTER);
-            names[i].setPadding(8,4,8,4); names[i].setBackground(shape(panel,0xFF626D79,14));
+            names[i].setPadding(dp(8),dp(4),dp(8),dp(4)); names[i].setBackground(shape(panel,0xFF626D79,14));
             names[i].setText(prefs.getString("name"+i,""));
-            line.addView(names[i],new LinearLayout.LayoutParams(0,46,1.5f));
+            line.addView(names[i],new LinearLayout.LayoutParams(dp(0),dp(46),1.5f));
             names[i].addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){} public void onTextChanged(CharSequence s,int st,int before,int count){prefs.edit().putString("name"+k,s.toString()).apply();refresh();} public void afterTextChanged(Editable e){}});
         }
         gap(root,8);
         LinearLayout targetLine=row(); root.addView(targetLine);
-        targetLine.addView(txt("🏆 نقاط الفوز",17,Color.WHITE,true),new LinearLayout.LayoutParams(0,48,1));
+        targetLine.addView(txt("🏆 نقاط الفوز",17,Color.WHITE,true),new LinearLayout.LayoutParams(dp(0),dp(48),1));
         targetGroup=new RadioGroup(this); targetGroup.setOrientation(RadioGroup.HORIZONTAL);
         RadioButton r101=new RadioButton(this);r101.setId(101);r101.setText("101 نقطة");r101.setTextColor(Color.WHITE);
         RadioButton r151=new RadioButton(this);r151.setId(151);r151.setText("151 نقطة");r151.setTextColor(Color.WHITE);
@@ -91,38 +92,38 @@ public class MainActivity extends Activity {
 
         LinearLayout cards=row(); cards.setGravity(Gravity.CENTER); root.addView(cards);
         for(int i=0;i<2;i++){
-            final int k=i; LinearLayout card=col(); card.setPadding(7,8,7,9);
+            final int k=i; LinearLayout card=col(); card.setPadding(dp(7),dp(8),dp(7),dp(9));
             card.setBackground(shape(0xFF09131F,i==0?0xFF1675D1:0xFFB42120,23));
-            LinearLayout.LayoutParams cp=weight();cp.setMargins(3,0,3,0);cards.addView(card,cp);
-            TextView nm=txt("",17,Color.WHITE,true); nm.setPadding(3,9,3,9);
-            nm.setBackground(shape(i==0?blue:red,0,15));card.addView(nm,new LinearLayout.LayoutParams(-1,48));
+            LinearLayout.LayoutParams cp=weight();cp.setMargins(dp(3),dp(0),dp(3),dp(0));cards.addView(card,cp);
+            TextView nm=txt("",17,Color.WHITE,true); nm.setPadding(dp(3),dp(9),dp(3),dp(9));
+            nm.setBackground(shape(i==0?blue:red,0,15));card.addView(nm,new LinearLayout.LayoutParams(-1,dp(48)));
             names[i].setTag(nm);
-            scoreViews[i]=txt("0",48,Color.WHITE,true); scoreViews[i].setPadding(2,8,2,8);
-            card.addView(scoreViews[i],new LinearLayout.LayoutParams(-1,100));
+            scoreViews[i]=txt("0",48,Color.WHITE,true); scoreViews[i].setPadding(dp(2),dp(8),dp(2),dp(8));
+            card.addView(scoreViews[i],new LinearLayout.LayoutParams(-1,dp(100)));
             card.addView(txt("إدخال النقاط",13,0xFFE5E8ED,true));
             LinearLayout entry=row();card.addView(entry);
             TextView minus=txt("−",28,Color.WHITE,true);minus.setBackground(shape(0xFFB51D1B,0xFFFF5A50,13));
-            entry.addView(minus,new LinearLayout.LayoutParams(43,45));
+            entry.addView(minus,new LinearLayout.LayoutParams(dp(43),dp(45)));
             inputs[i]=new EditText(this);inputs[i].setSingleLine(true);inputs[i].setInputType(InputType.TYPE_CLASS_NUMBER);
             inputs[i].setText("0");inputs[i].setTextColor(Color.BLACK);inputs[i].setTextSize(19);inputs[i].setGravity(Gravity.CENTER);
             inputs[i].setBackground(shape(0xFFF1F2F4,0,10));
-            LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(0,45,1);ip.setMargins(5,0,5,0);entry.addView(inputs[i],ip);
+            LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(0),dp(45),1);ip.setMargins(dp(5),dp(0),dp(5),dp(0));entry.addView(inputs[i],ip);
             TextView plus=txt("+",27,Color.WHITE,true);plus.setBackground(shape(0xFF079A43,0xFF42D77A,13));
-            entry.addView(plus,new LinearLayout.LayoutParams(43,45));
+            entry.addView(plus,new LinearLayout.LayoutParams(dp(43),dp(45)));
             minus.setOnClickListener(v->apply(k,-1));plus.setOnClickListener(v->apply(k,1));
         }
         gap(root,12);
         LinearLayout actions=row();root.addView(actions);
         TextView undo=action("↶\nتراجع",15),round=action("⟳\nجولة جديدة",15),match=action("＋\nمباراة جديدة",15),save=action("▣\nحفظ النتيجة",15);
-        for(TextView a:new TextView[]{undo,round,match,save}){LinearLayout.LayoutParams p=weight();p.setMargins(2,0,2,0);actions.addView(a,p);}
+        for(TextView a:new TextView[]{undo,round,match,save}){LinearLayout.LayoutParams p=weight();p.setMargins(dp(2),dp(0),dp(2),dp(0));actions.addView(a,p);}
         undo.setOnClickListener(v->undo());round.setOnClickListener(v->{inputs[0].setText("0");inputs[1].setText("0");Toast.makeText(this,"أدخل نقاط الجولة الجديدة",Toast.LENGTH_SHORT).show();});
         match.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("مباراة جديدة").setMessage("تصفير نقاط الفريقين وبدء مباراة جديدة؟").setNegativeButton("إلغاء",null).setPositiveButton("نعم",(d,w)->{scores[0]=scores[1]=0;history.clear();undoStack.clear();save();refresh();}).show());
         save.setOnClickListener(v->{save();Toast.makeText(this,"تم حفظ النتيجة على الجهاز",Toast.LENGTH_SHORT).show();});
         gap(root,12);root.addView(txt("━━  سجل الجولات  ━━",19,gold,true));
-        historyBox=col();historyBox.setPadding(8,6,8,6);historyBox.setBackground(shape(panel,0xFF485361,16));root.addView(historyBox);
+        historyBox=col();historyBox.setPadding(dp(8),dp(6),dp(8),dp(6));historyBox.setBackground(shape(panel,0xFF485361,16));root.addView(historyBox);
         gap(root,14);
         TextView footer=txt("🌴  صنع في طوزخورماتو  🌴",17,gold,true);
-        footer.setPadding(8,12,8,12);footer.setBackground(shape(0xFF100D0A,0xFFB98632,24));root.addView(footer);
+        footer.setPadding(dp(8),dp(12),dp(8),dp(12));footer.setBackground(shape(0xFF100D0A,0xFFB98632,24));root.addView(footer);
         settings.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("الإعدادات").setMessage("حساب الدومنه").setPositiveButton("حسناً",null).show());
         info.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("حول التطبيق").setMessage("حساب الدومنه\nحاسبة نقاط الدومينو\nصنع في طوزخورماتو").setPositiveButton("إغلاق",null).show());
     }
