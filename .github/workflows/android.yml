@@ -3,69 +3,32 @@ name: Build Domino APK
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Set up Java
-        uses: actions/setup-java@v5
+      - name: Set up Java 17 and Gradle
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
-      - name: Extract Android project
-        run: |
-          mkdir -p project
-          unzip -o -q DominoProject.zip -d project
-          chmod -R u+rwX project
-
-      - name: Locate Android project and repair wrapper permissions
-        run: |
-          SETTINGS_FILE="$(find project -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)"
-          if [ -z "$SETTINGS_FILE" ]; then
-            echo "Could not find settings.gradle or settings.gradle.kts"
-            find project -maxdepth 4 -type f | head -100
-            exit 1
-          fi
-          PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
-          if [ ! -f "$PROJECT_DIR/gradlew" ]; then
-            echo "Gradle wrapper missing from $PROJECT_DIR"
-            find "$PROJECT_DIR" -maxdepth 2 -type f | head -100
-            exit 1
-          fi
-          chmod 755 "$PROJECT_DIR/gradlew"
-          test -r "$PROJECT_DIR/gradlew"
-          ls -l "$PROJECT_DIR/gradlew"
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
-      - name: Restore missing Gradle wrapper JAR
-        run: |
-          WRAPPER_JAR="$PROJECT_DIR/gradle/wrapper/gradle-wrapper.jar"
-          if [ ! -s "$WRAPPER_JAR" ]; then
-            mkdir -p "$(dirname "$WRAPPER_JAR")"
-            curl --fail --location --retry 3 \
-              https://raw.githubusercontent.com/gradle/gradle/v8.9.0/gradle/wrapper/gradle-wrapper.jar \
-              --output "$WRAPPER_JAR"
-          fi
-          test -s "$WRAPPER_JAR"
-          chmod 644 "$WRAPPER_JAR"
-          ls -l "$WRAPPER_JAR"
-          test -r "$WRAPPER_JAR"
-
-      - name: Build debug APK
-        run: |
-          cd "$PROJECT_DIR"
-          bash ./gradlew --no-daemon --stacktrace assembleDebug
-
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build APK
+        run: gradle --no-daemon --stacktrace assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Domino-Iraq-debug-APK
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          name: Hisabat-Domino-APK
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
