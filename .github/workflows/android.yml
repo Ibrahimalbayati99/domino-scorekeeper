@@ -60,7 +60,8 @@ jobs:
 
       - name: Build debug APK
         run: |
-          bash "$PROJECT_DIR/gradlew" --no-daemon --stacktrace assembleDebug
+          cd "$PROJECT_DIR"
+          bash ./gradlew --no-daemon --stacktrace assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
