@@ -43,6 +43,18 @@ jobs:
           ls -l "$PROJECT_DIR/gradlew"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
+      - name: Restore missing Gradle wrapper JAR
+        run: |
+          WRAPPER_JAR="$PROJECT_DIR/gradle/wrapper/gradle-wrapper.jar"
+          if [ ! -s "$WRAPPER_JAR" ]; then
+            mkdir -p "$(dirname "$WRAPPER_JAR")"
+            curl --fail --location --retry 3 \
+              https://raw.githubusercontent.com/gradle/gradle/v8.9.0/gradle/wrapper/gradle-wrapper.jar \
+              --output "$WRAPPER_JAR"
+          fi
+          test -s "$WRAPPER_JAR"
+          ls -lh "$WRAPPER_JAR"
+
       - name: Build debug APK
         run: |
           bash "$PROJECT_DIR/gradlew" --no-daemon --stacktrace assembleDebug
