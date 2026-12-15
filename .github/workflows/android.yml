@@ -23,6 +23,7 @@ jobs:
         run: |
           mkdir -p project
           unzip -o -q DominoProject.zip -d project
+          chmod -R u+rwX project
 
       - name: Locate Android project and repair wrapper permissions
         run: |
