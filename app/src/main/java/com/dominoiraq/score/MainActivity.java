@@ -12,108 +12,141 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.*;
 import android.text.InputType;
+import android.text.TextWatcher;
+import android.text.Editable;
 import java.util.ArrayList;
 
 public class MainActivity extends Activity {
-    int[] scores = {0,0};
-    EditText[] names = new EditText[2];
-    TextView[] scoreViews = new TextView[2];
-    EditText pointsInput;
+    int[] scores={0,0};
+    EditText[] names=new EditText[2], inputs=new EditText[2];
+    TextView[] scoreViews=new TextView[2];
     RadioGroup targetGroup;
-    TextView status;
     LinearLayout historyBox;
-    ArrayList<String> history = new ArrayList<>();
+    ArrayList<String> history=new ArrayList<>();
+    ArrayList<int[]> undoStack=new ArrayList<>();
     SharedPreferences prefs;
-    int target = 101;
-    int bg = Color.rgb(10, 14, 22), panel = Color.rgb(25, 31, 43), gold = Color.rgb(232,176,65);
+    int target=151;
+    final int bg=Color.rgb(5,9,15), panel=Color.rgb(13,20,29), gold=Color.rgb(238,184,75);
+    final int blue=Color.rgb(8,66,126), red=Color.rgb(125,15,13);
 
-    @Override public void onCreate(Bundle b) {
+    @Override public void onCreate(Bundle b){
         super.onCreate(b);
         getWindow().setStatusBarColor(bg); getWindow().setNavigationBarColor(bg);
-        prefs = getSharedPreferences("domino", MODE_PRIVATE);
-        scores[0] = prefs.getInt("s0",0); scores[1] = prefs.getInt("s1",0);
-        target = prefs.getInt("target",101);
+        prefs=getSharedPreferences("domino",MODE_PRIVATE);
+        scores[0]=prefs.getInt("s0",0); scores[1]=prefs.getInt("s1",0); target=prefs.getInt("target",151);
         buildUi(); refresh();
     }
-    GradientDrawable shape(int color, int radius) {
-        GradientDrawable d = new GradientDrawable(); d.setColor(color); d.setCornerRadius(radius); return d;
+    GradientDrawable shape(int color,int stroke,int radius){
+        GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(radius);
+        if(stroke!=0)d.setStroke(2,stroke); return d;
     }
-    TextView text(String value, int size, int color, boolean bold) {
-        TextView t = new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);
+    TextView txt(String s,int size,int color,boolean bold){
+        TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(color);
         if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD); t.setGravity(Gravity.CENTER); return t;
     }
-    LinearLayout column() { LinearLayout l=new LinearLayout(this); l.setOrientation(1); return l; }
-    LinearLayout row() { LinearLayout l=new LinearLayout(this); l.setOrientation(0); l.setGravity(Gravity.CENTER); return l; }
-    void pad(View v,int n){v.setPadding(n,n,n,n);}
-    void buildUi() {
+    LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
+    LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(0);l.setGravity(Gravity.CENTER);return l;}
+    void gap(LinearLayout l,int h){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,h));}
+    LinearLayout.LayoutParams weight(){return new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1);}
+    TextView action(String label,int size){
+        TextView t=txt(label,size,Color.WHITE,true); t.setPadding(8,12,8,12);
+        t.setBackground(shape(0xFF111A25,0xFF68717D,18)); return t;
+    }
+    void buildUi(){
         ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(bg);
-        LinearLayout root=column(); root.setPadding(18,22,18,24); root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        LinearLayout root=col(); root.setPadding(12,12,12,18); root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         scroll.addView(root); setContentView(scroll);
-        TextView title=text("🁣  حساب الدومنه",27,Color.WHITE,true); root.addView(title);
-        TextView sub=text("حاسبة نقاط الدومينو",14,0xFFD8C18F,false); root.addView(sub);
-        addGap(root,18);
-        TextView targetLabel=text("نقاط الفوز",17,Color.WHITE,true); root.addView(targetLabel);
-        targetGroup=new RadioGroup(this); targetGroup.setOrientation(RadioGroup.HORIZONTAL); targetGroup.setGravity(Gravity.CENTER);
-        RadioButton r101=new RadioButton(this); r101.setText("101 نقطة"); r101.setTextColor(Color.WHITE); r101.setButtonTintList(android.content.res.ColorStateList.valueOf(gold)); r101.setId(101);
-        RadioButton r151=new RadioButton(this); r151.setText("151 نقطة"); r151.setTextColor(Color.WHITE); r151.setButtonTintList(android.content.res.ColorStateList.valueOf(gold)); r151.setId(151);
-        targetGroup.addView(r101); targetGroup.addView(r151); targetGroup.check(target);
-        targetGroup.setOnCheckedChangeListener((g,id)->{if(id==101||id==151){target=id;save();refresh();}});
-        root.addView(targetGroup);
-        addGap(root,14);
-        LinearLayout teams=row(); root.addView(teams);
+
+        LinearLayout top=row();
+        TextView settings=txt("⚙",27,gold,true); top.addView(settings,new LinearLayout.LayoutParams(48,48));
+        TextView title=txt("🁣  حساب الدومنه  🁣",27,0xFFFFE6B4,true);
+        top.addView(title,new LinearLayout.LayoutParams(0,54,1));
+        TextView info=txt("ⓘ",25,Color.WHITE,true); top.addView(info,new LinearLayout.LayoutParams(42,48));
+        root.addView(top);
+        TextView section=txt("━━  إعداد المباراة  ━━",18,gold,true); root.addView(section);
+        gap(root,8);
+
         for(int i=0;i<2;i++){
-            final int team=i;
-            LinearLayout card=column(); card.setBackground(shape(panel,24)); card.setPadding(10,14,10,14);
-            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1); cp.setMargins(5,0,5,0); teams.addView(card,cp);
-            names[i]=new EditText(this); names[i].setSingleLine(true); names[i].setTextColor(Color.WHITE); names[i].setHintTextColor(0xFFB9D4CA);
-            names[i].setHint("اسم الفريق "+(i+1)); names[i].setText(prefs.getString("name"+i,"")); names[i].setTextSize(16); names[i].setGravity(Gravity.CENTER);
-            names[i].setBackground(shape(0xFF30394B,14)); names[i].setPadding(5,8,5,8); card.addView(names[i],new LinearLayout.LayoutParams(-1,ViewGroup.LayoutParams.WRAP_CONTENT));
-            scoreViews[i]=text("0",42,gold,true); card.addView(scoreViews[i]);
-            TextView label=text("الفريق "+(i+1),13,0xFFB9D4CA,false); card.addView(label);
-            Button plus=button("إضافة النقاط",0xFFDAAE4F,Color.BLACK); card.addView(plus,new LinearLayout.LayoutParams(-1,ViewGroup.LayoutParams.WRAP_CONTENT));
-            plus.setOnClickListener(v->change(team,1));
-            Button minus=button("خصم النقاط",0xFF465064,Color.WHITE); card.addView(minus,new LinearLayout.LayoutParams(-1,ViewGroup.LayoutParams.WRAP_CONTENT));
-            minus.setOnClickListener(v->change(team,-1));
+            final int k=i;
+            LinearLayout line=row(); root.addView(line);
+            line.addView(txt("👥 اسم الفريق "+(i+1),15,Color.WHITE,true),new LinearLayout.LayoutParams(0,48,1));
+            names[i]=new EditText(this); names[i].setSingleLine(true); names[i].setTextSize(16);
+            names[i].setTextColor(Color.WHITE); names[i].setHintTextColor(0xFF9CA6B2);
+            names[i].setHint(i==0?"فريق أبو ورده":"فريق السادة"); names[i].setGravity(Gravity.CENTER);
+            names[i].setPadding(8,4,8,4); names[i].setBackground(shape(panel,0xFF626D79,14));
+            names[i].setText(prefs.getString("name"+i,""));
+            line.addView(names[i],new LinearLayout.LayoutParams(0,46,1.5f));
+            names[i].addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){} public void onTextChanged(CharSequence s,int st,int before,int count){prefs.edit().putString("name"+k,s.toString()).apply();refresh();} public void afterTextChanged(Editable e){}});
         }
-        addGap(root,16);
-        TextView entry=text("اكتب عدد النقاط الذي تريده",16,Color.WHITE,true); root.addView(entry);
-        pointsInput=new EditText(this); pointsInput.setSingleLine(true); pointsInput.setInputType(InputType.TYPE_CLASS_NUMBER);
-        pointsInput.setHint("مثال: 3 أو 7 أو 12 أو أي رقم"); pointsInput.setTextColor(Color.WHITE); pointsInput.setHintTextColor(0xFFB9D4CA);
-        pointsInput.setGravity(Gravity.CENTER); pointsInput.setTextSize(19); pointsInput.setBackground(shape(panel,16)); pointsInput.setPadding(10,12,10,12);
-        root.addView(pointsInput,new LinearLayout.LayoutParams(-1,ViewGroup.LayoutParams.WRAP_CONTENT));
-        addGap(root,12);
-        status=text("",18,gold,true); root.addView(status);
-        TextView histTitle=text("سجل النقاط",17,Color.WHITE,true); root.addView(histTitle);
-        historyBox=column(); historyBox.setBackground(shape(panel,16)); historyBox.setPadding(12,8,12,8); root.addView(historyBox);
-        addGap(root,14);
-        Button reset=button("بدء مباراة جديدة",0xFF9B443B,Color.WHITE); root.addView(reset,new LinearLayout.LayoutParams(-1,ViewGroup.LayoutParams.WRAP_CONTENT));
-        addGap(root,18);
-        TextView footer=text("صنع في طوزخورماتو",15,0xFFE8B041,true); root.addView(footer);
-        reset.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("مباراة جديدة").setMessage("هل تريد تصفير نقاط الفريقين؟").setNegativeButton("إلغاء",null).setPositiveButton("تصفير",(d,w)->{scores[0]=scores[1]=0;history.clear();save();refresh();}).show());
-        names[0].addTextChangedListener(watcher(0)); names[1].addTextChangedListener(watcher(1));
+        gap(root,8);
+        LinearLayout targetLine=row(); root.addView(targetLine);
+        targetLine.addView(txt("🏆 نقاط الفوز",17,Color.WHITE,true),new LinearLayout.LayoutParams(0,48,1));
+        targetGroup=new RadioGroup(this); targetGroup.setOrientation(RadioGroup.HORIZONTAL);
+        RadioButton r101=new RadioButton(this);r101.setId(101);r101.setText("101 نقطة");r101.setTextColor(Color.WHITE);
+        RadioButton r151=new RadioButton(this);r151.setId(151);r151.setText("151 نقطة");r151.setTextColor(Color.WHITE);
+        r101.setButtonTintList(android.content.res.ColorStateList.valueOf(gold));r151.setButtonTintList(android.content.res.ColorStateList.valueOf(gold));
+        targetGroup.addView(r101);targetGroup.addView(r151);targetGroup.check(target);targetLine.addView(targetGroup);
+        targetGroup.setOnCheckedChangeListener((g,id)->{if(id==101||id==151){target=id;save();refresh();}});
+        gap(root,14);
+
+        LinearLayout cards=row(); cards.setGravity(Gravity.CENTER); root.addView(cards);
+        for(int i=0;i<2;i++){
+            final int k=i; LinearLayout card=col(); card.setPadding(7,8,7,9);
+            card.setBackground(shape(0xFF09131F,i==0?0xFF1675D1:0xFFB42120,23));
+            LinearLayout.LayoutParams cp=weight();cp.setMargins(3,0,3,0);cards.addView(card,cp);
+            TextView nm=txt("",17,Color.WHITE,true); nm.setPadding(3,9,3,9);
+            nm.setBackground(shape(i==0?blue:red,0,15));card.addView(nm,new LinearLayout.LayoutParams(-1,48));
+            names[i].setTag(nm);
+            scoreViews[i]=txt("0",48,Color.WHITE,true); scoreViews[i].setPadding(2,8,2,8);
+            card.addView(scoreViews[i],new LinearLayout.LayoutParams(-1,100));
+            card.addView(txt("إدخال النقاط",13,0xFFE5E8ED,true));
+            LinearLayout entry=row();card.addView(entry);
+            TextView minus=txt("−",28,Color.WHITE,true);minus.setBackground(shape(0xFFB51D1B,0xFFFF5A50,13));
+            entry.addView(minus,new LinearLayout.LayoutParams(43,45));
+            inputs[i]=new EditText(this);inputs[i].setSingleLine(true);inputs[i].setInputType(InputType.TYPE_CLASS_NUMBER);
+            inputs[i].setText("0");inputs[i].setTextColor(Color.BLACK);inputs[i].setTextSize(19);inputs[i].setGravity(Gravity.CENTER);
+            inputs[i].setBackground(shape(0xFFF1F2F4,0,10));
+            LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(0,45,1);ip.setMargins(5,0,5,0);entry.addView(inputs[i],ip);
+            TextView plus=txt("+",27,Color.WHITE,true);plus.setBackground(shape(0xFF079A43,0xFF42D77A,13));
+            entry.addView(plus,new LinearLayout.LayoutParams(43,45));
+            minus.setOnClickListener(v->apply(k,-1));plus.setOnClickListener(v->apply(k,1));
+        }
+        gap(root,12);
+        LinearLayout actions=row();root.addView(actions);
+        TextView undo=action("↶\nتراجع",15),round=action("⟳\nجولة جديدة",15),match=action("＋\nمباراة جديدة",15),save=action("▣\nحفظ النتيجة",15);
+        for(TextView a:new TextView[]{undo,round,match,save}){LinearLayout.LayoutParams p=weight();p.setMargins(2,0,2,0);actions.addView(a,p);}
+        undo.setOnClickListener(v->undo());round.setOnClickListener(v->{inputs[0].setText("0");inputs[1].setText("0");Toast.makeText(this,"أدخل نقاط الجولة الجديدة",Toast.LENGTH_SHORT).show();});
+        match.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("مباراة جديدة").setMessage("تصفير نقاط الفريقين وبدء مباراة جديدة؟").setNegativeButton("إلغاء",null).setPositiveButton("نعم",(d,w)->{scores[0]=scores[1]=0;history.clear();undoStack.clear();save();refresh();}).show());
+        save.setOnClickListener(v->{save();Toast.makeText(this,"تم حفظ النتيجة على الجهاز",Toast.LENGTH_SHORT).show();});
+        gap(root,12);root.addView(txt("━━  سجل الجولات  ━━",19,gold,true));
+        historyBox=col();historyBox.setPadding(8,6,8,6);historyBox.setBackground(shape(panel,0xFF485361,16));root.addView(historyBox);
+        gap(root,14);
+        TextView footer=txt("🌴  صنع في طوزخورماتو  🌴",17,gold,true);
+        footer.setPadding(8,12,8,12);footer.setBackground(shape(0xFF100D0A,0xFFB98632,24));root.addView(footer);
+        settings.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("الإعدادات").setMessage("حساب الدومنه").setPositiveButton("حسناً",null).show());
+        info.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("حول التطبيق").setMessage("حساب الدومنه\nحاسبة نقاط الدومينو\nصنع في طوزخورماتو").setPositiveButton("إغلاق",null).show());
     }
-    android.text.TextWatcher watcher(int i){return new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){} public void onTextChanged(CharSequence s,int st,int before,int count){prefs.edit().putString("name"+i,s.toString()).apply();} public void afterTextChanged(android.text.Editable e){}};}
-    Button button(String label,int color,int fg){Button b=new Button(this); b.setText(label); b.setTextColor(fg); b.setAllCaps(false); b.setTextSize(14); b.setBackground(shape(color,16)); return b;}
-    void addGap(LinearLayout l,int h){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,h));}
-    void change(int team,int sign){
-        String s=pointsInput.getText().toString().trim();
-        if(s.isEmpty()){pointsInput.setError("اكتب عدد النقاط أولاً");return;}
-        int n; try{n=Integer.parseInt(s);}catch(Exception e){pointsInput.setError("رقم غير صحيح");return;}
-        if(n<=0){pointsInput.setError("أدخل رقماً أكبر من صفر");return;}
-        if(sign<0 && scores[team]<n){Toast.makeText(this,"لا يمكن أن يصبح المجموع سالباً",Toast.LENGTH_SHORT).show();return;}
-        scores[team]+=sign*n;
-        String teamName=names[team].getText().toString().trim(); if(teamName.isEmpty())teamName="الفريق "+(team+1);
-        history.add((sign>0?"+":"-")+n+"  "+teamName);
-        pointsInput.setText(""); save(); refresh();
+    void apply(int team,int sign){
+        String s=inputs[team].getText().toString().trim();int n;
+        try{n=Integer.parseInt(s);}catch(Exception e){inputs[team].setError("أدخل عدد النقاط");return;}
+        if(n<=0){inputs[team].setError("أدخل رقماً أكبر من صفر");return;}
+        if(sign<0&&scores[team]<n){Toast.makeText(this,"النقاط لا يمكن أن تصبح سالبة",Toast.LENGTH_SHORT).show();return;}
+        undoStack.add(new int[]{scores[0],scores[1]});scores[team]+=sign*n;
+        String name=names[team].getText().toString().trim();if(name.isEmpty())name="الفريق "+(team+1);
+        history.add((history.size()+1)+" | "+name+" | "+(sign>0?"+":"−")+n+" | "+scores[team]);
+        inputs[team].setText("0");save();refresh();
     }
+    void undo(){if(undoStack.isEmpty()){Toast.makeText(this,"لا توجد خطوة للتراجع",Toast.LENGTH_SHORT).show();return;}
+        int[] old=undoStack.remove(undoStack.size()-1);scores[0]=old[0];scores[1]=old[1];if(!history.isEmpty())history.remove(history.size()-1);save();refresh();}
     void save(){prefs.edit().putInt("s0",scores[0]).putInt("s1",scores[1]).putInt("target",target).apply();}
     void refresh(){
         if(scoreViews[0]==null)return;
-        scoreViews[0].setText(""+scores[0]); scoreViews[1].setText(""+scores[1]);
-        String winner=scores[0]>=target?(names[0].getText().toString().trim().isEmpty()?"الفريق الأول":names[0].getText().toString()):scores[1]>=target?(names[1].getText().toString().trim().isEmpty()?"الفريق الثاني":names[1].getText().toString()):"";
-        status.setText(winner.isEmpty()?"المتبقي للفوز: "+Math.max(0,target-Math.max(scores[0],scores[1]))+" نقطة":"🏆 الفائز: "+winner);
+        for(int i=0;i<2;i++){scoreViews[i].setText(String.valueOf(scores[i]));TextView n=(TextView)names[i].getTag();if(n!=null){String s=names[i].getText().toString().trim();n.setText(s.isEmpty()?"فريق "+(i+1):s);}}
         historyBox.removeAllViews();
-        if(history.isEmpty())historyBox.addView(text("لا توجد جولات مسجلة بعد",13,0xFFB9D4CA,false));
-        else for(int i=history.size()-1;i>=0;i--){TextView t=text(history.get(i),14,Color.WHITE,false);historyBox.addView(t);}
+        historyBox.addView(txt("الجولة                         الفريق                    النقاط",13,gold,true));
+        if(history.isEmpty())historyBox.addView(txt("لا توجد جولات مسجلة بعد",14,0xFFB9C2CE,false));
+        else for(int i=history.size()-1;i>=0;i--)historyBox.addView(txt(history.get(i),14,Color.WHITE,false));
+        String winner=scores[0]>=target?(names[0].getText().toString().trim().isEmpty()?"الفريق الأول":names[0].getText().toString()):scores[1]>=target?(names[1].getText().toString().trim().isEmpty()?"الفريق الثاني":names[1].getText().toString()):"";
+        if(!winner.isEmpty())Toast.makeText(this,"🏆 الفائز: "+winner,Toast.LENGTH_LONG).show();
     }
 }
