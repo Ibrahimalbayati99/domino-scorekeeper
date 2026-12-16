@@ -17,6 +17,7 @@ import android.media.AudioManager;
 import android.media.ToneGenerator;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import java.util.Locale;
 import android.text.TextWatcher;
 import android.text.Editable;
@@ -35,6 +36,11 @@ public class MainActivity extends Activity {
     TextToSpeech announcer;
     ToneGenerator tones;
     boolean gameFinished=false;
+    boolean soundEnabled=true;
+    long matchStartMs=0,matchEndMs=0;
+    TextView timerView,soundToggle;
+    final Handler timerHandler=new Handler(Looper.getMainLooper());
+    final Runnable timerTick=new Runnable(){public void run(){updateTimer();timerHandler.postDelayed(this,1000);}};
     final int bg=Color.rgb(5,9,15), panel=Color.rgb(13,20,29), gold=Color.rgb(238,184,75);
     final int blue=Color.rgb(8,66,126), red=Color.rgb(125,15,13);
 
@@ -44,9 +50,13 @@ public class MainActivity extends Activity {
         prefs=getSharedPreferences("domino",MODE_PRIVATE);
         scores[0]=prefs.getInt("s0",0); scores[1]=prefs.getInt("s1",0); target=prefs.getInt("target",150); if(target!=101&&target!=150)target=150;
         gameFinished=scores[0]>=winningScore()||scores[1]>=winningScore();
+        soundEnabled=prefs.getBoolean("sound_enabled",true);
+        matchStartMs=prefs.getLong("match_start_ms",0L);matchEndMs=prefs.getLong("match_end_ms",0L);
+        if(matchStartMs==0L){matchStartMs=System.currentTimeMillis();prefs.edit().putLong("match_start_ms",matchStartMs).apply();}
+        if(gameFinished&&matchEndMs==0L){matchEndMs=System.currentTimeMillis();prefs.edit().putLong("match_end_ms",matchEndMs).apply();}
         try{tones=new ToneGenerator(AudioManager.STREAM_MUSIC,75);}catch(Exception ignored){}
         announcer=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS){try{int languageResult=announcer.setLanguage(new Locale("ar","IQ"));if(languageResult==TextToSpeech.LANG_NOT_SUPPORTED||languageResult==TextToSpeech.LANG_MISSING_DATA)announcer.setLanguage(new Locale("ar"));announcer.setSpeechRate(0.90f);announcer.setPitch(0.74f);}catch(Exception ignored){}}});
-        buildUi(); refresh();
+        buildUi(); refresh();updateSoundButton();timerHandler.post(timerTick);
         if(gameFinished){final int w=winnerIndex();new Handler(Looper.getMainLooper()).post(()->showWinnerDialog(w));}
     }
     int dp(float value){ return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
@@ -101,7 +111,14 @@ public class MainActivity extends Activity {
         r101.setButtonTintList(android.content.res.ColorStateList.valueOf(gold));r150.setButtonTintList(android.content.res.ColorStateList.valueOf(gold));
         targetGroup.addView(r101);targetGroup.addView(r150);targetGroup.check(target);targetLine.addView(targetGroup);
         targetGroup.setOnCheckedChangeListener((g,id)->{if(id==101||id==150){target=id;save();refresh();if(!gameFinished&&winnerIndex()>=0)finishGame(winnerIndex());}});
-        gap(root,14);
+        gap(root,8);
+        LinearLayout utilityLine=row();utilityLine.setGravity(Gravity.CENTER);root.addView(utilityLine);
+        timerView=txt("⏱ 00:00:00",18,gold,true);
+        utilityLine.addView(timerView,new LinearLayout.LayoutParams(0,dp(46),1));
+        soundToggle=action("🔊 الصوت شغال",14);
+        utilityLine.addView(soundToggle,new LinearLayout.LayoutParams(dp(150),dp(46)));
+        soundToggle.setOnClickListener(v->{soundEnabled=!soundEnabled;prefs.edit().putBoolean("sound_enabled",soundEnabled).apply();updateSoundButton();if(soundEnabled)announce("رجع الصوت يشتغل.");});
+        gap(root,8);
 
         LinearLayout cards=row(); cards.setGravity(Gravity.CENTER); root.addView(cards);
         for(int i=0;i<2;i++){
@@ -159,8 +176,19 @@ public class MainActivity extends Activity {
     int winningScore(){return target==150?151:101;}
     int winnerIndex(){if(scores[0]>=winningScore())return 0;if(scores[1]>=winningScore())return 1;return -1;}
     void announce(String message){
+        if(!soundEnabled)return;
         if(tones!=null)try{tones.startTone(ToneGenerator.TONE_PROP_BEEP,130);}catch(Exception ignored){}
         if(announcer!=null)try{announcer.speak(message,TextToSpeech.QUEUE_FLUSH,null,"domino_score");}catch(Exception ignored){}
+    }
+    void updateSoundButton(){
+        if(soundToggle!=null)soundToggle.setText(soundEnabled?"🔊 الصوت شغال":"🔇 الصوت مكتوم");
+    }
+    void updateTimer(){
+        if(timerView==null)return;
+        long end=gameFinished&&matchEndMs>0?matchEndMs:System.currentTimeMillis();
+        long seconds=Math.max(0,(end-matchStartMs)/1000);
+        long hours=seconds/3600,minutes=(seconds%3600)/60,secs=seconds%60;
+        timerView.setText(String.format(Locale.US,"⏱ %02d:%02d:%02d",hours,minutes,secs));
     }
     void finishGame(int winner){
         if(gameFinished)return;
@@ -168,8 +196,11 @@ public class MainActivity extends Activity {
         int loser=1-winner;
         String win=teamName(winner),lose=teamName(loser);
         String speech="مبروك "+win+"، عاشت إيدكم! فزتوا بالمباراة. النتيجة "+scores[winner]+" مقابل "+scores[loser]+". فريق "+lose+"، حظ أوفر بالمرة الجاية.";
-        if(tones!=null)try{tones.startTone(ToneGenerator.TONE_PROP_ACK,650);}catch(Exception ignored){}
-        if(announcer!=null)try{announcer.speak(speech,TextToSpeech.QUEUE_ADD,null,"domino_winner");}catch(Exception ignored){}
+        matchEndMs=System.currentTimeMillis();save();updateTimer();
+        if(soundEnabled){
+            if(tones!=null)try{tones.startTone(ToneGenerator.TONE_PROP_ACK,650);}catch(Exception ignored){}
+            if(announcer!=null)try{announcer.speak(speech,TextToSpeech.QUEUE_ADD,null,"domino_winner");}catch(Exception ignored){}
+        }
         showWinnerDialog(winner);
     }
     void showWinnerDialog(int winner){
@@ -182,13 +213,14 @@ public class MainActivity extends Activity {
             .setNegativeButton("إغلاق",null).show();
     }
     void resetMatch(){
-        scores[0]=scores[1]=0;gameFinished=false;history.clear();undoStack.clear();save();refresh();
+        scores[0]=scores[1]=0;gameFinished=false;history.clear();undoStack.clear();
+        matchStartMs=System.currentTimeMillis();matchEndMs=0L;save();refresh();updateTimer();
         Toast.makeText(this,"بدأت مباراة جديدة — بالتوفيق!",Toast.LENGTH_SHORT).show();
     }
     void undo(){if(undoStack.isEmpty()){Toast.makeText(this,"لا توجد خطوة للتراجع",Toast.LENGTH_SHORT).show();return;}
         int[] old=undoStack.remove(undoStack.size()-1);scores[0]=old[0];scores[1]=old[1];if(!history.isEmpty())history.remove(history.size()-1);gameFinished=scores[0]>=winningScore()||scores[1]>=winningScore();save();refresh();}
-    void save(){prefs.edit().putInt("s0",scores[0]).putInt("s1",scores[1]).putInt("target",target).apply();}
-    @Override protected void onDestroy(){super.onDestroy();if(announcer!=null){announcer.stop();announcer.shutdown();}if(tones!=null)tones.release();}
+    void save(){prefs.edit().putInt("s0",scores[0]).putInt("s1",scores[1]).putInt("target",target).putLong("match_start_ms",matchStartMs).putLong("match_end_ms",matchEndMs).putBoolean("sound_enabled",soundEnabled).apply();}
+    @Override protected void onDestroy(){timerHandler.removeCallbacks(timerTick);super.onDestroy();if(announcer!=null){announcer.stop();announcer.shutdown();}if(tones!=null)tones.release();}
     void refresh(){
         if(scoreViews[0]==null)return;
         for(int i=0;i<2;i++){scoreViews[i].setText(String.valueOf(scores[i]));TextView n=(TextView)names[i].getTag();if(n!=null){String s=names[i].getText().toString().trim();n.setText(s.isEmpty()?"فريق "+(i+1):s);}}
