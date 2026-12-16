@@ -41,6 +41,7 @@ public class MainActivity extends Activity {
     TextView timerView,soundToggle;
     final Handler timerHandler=new Handler(Looper.getMainLooper());
     final Runnable timerTick=new Runnable(){public void run(){updateTimer();timerHandler.postDelayed(this,1000);}};
+    Runnable resetAfterWin;
     final int bg=Color.rgb(5,9,15), panel=Color.rgb(13,20,29), gold=Color.rgb(238,184,75);
     final int blue=Color.rgb(8,66,126), red=Color.rgb(125,15,13);
 
@@ -55,7 +56,7 @@ public class MainActivity extends Activity {
         if(matchStartMs==0L){matchStartMs=System.currentTimeMillis();prefs.edit().putLong("match_start_ms",matchStartMs).apply();}
         if(gameFinished&&matchEndMs==0L){matchEndMs=System.currentTimeMillis();prefs.edit().putLong("match_end_ms",matchEndMs).apply();}
         try{tones=new ToneGenerator(AudioManager.STREAM_MUSIC,75);}catch(Exception ignored){}
-        announcer=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS){try{int languageResult=announcer.setLanguage(new Locale("ar","IQ"));if(languageResult==TextToSpeech.LANG_NOT_SUPPORTED||languageResult==TextToSpeech.LANG_MISSING_DATA)announcer.setLanguage(new Locale("ar"));announcer.setSpeechRate(0.90f);announcer.setPitch(0.74f);}catch(Exception ignored){}}});
+        announcer=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS){try{Locale iraqi=new Locale("ar","IQ");announcer.setLanguage(iraqi);android.speech.tts.Voice chosen=null;java.util.Set<android.speech.tts.Voice> voices=announcer.getVoices();if(voices!=null){for(android.speech.tts.Voice voice:voices){Locale loc=voice.getLocale();String vn=voice.getName().toLowerCase(Locale.ROOT);if(loc.getLanguage().equals("ar")&&(loc.getCountry().equalsIgnoreCase("IQ")||loc.getCountry().isEmpty())&&(vn.contains("male")||vn.contains("masculine")||vn.contains("man"))){chosen=voice;break;}}if(chosen==null){for(android.speech.tts.Voice voice:voices){Locale loc=voice.getLocale();if(loc.getLanguage().equals("ar")&&loc.getCountry().equalsIgnoreCase("IQ")){chosen=voice;break;}}}if(chosen!=null)announcer.setVoice(chosen);}announcer.setSpeechRate(0.88f);announcer.setPitch(0.82f);}catch(Exception ignored){}}});
         buildUi(); refresh();updateSoundButton();timerHandler.post(timerTick);
         if(gameFinished){final int w=winnerIndex();new Handler(Looper.getMainLooper()).post(()->showWinnerDialog(w));}
     }
@@ -207,12 +208,17 @@ public class MainActivity extends Activity {
         if(winner<0)return;
         String win=teamName(winner),lose=teamName(1-winner);
         String message="🏆 مبروك "+win+"!\n\nالفائز: "+scores[winner]+" نقطة\n"+lose+": "+scores[1-winner]+" نقطة\n\n🎉 أحسنتم!\n"+lose+" — حظ أوفر بالمرة الجاية.";
-        new AlertDialog.Builder(this).setTitle("🎊 انتهت المباراة! 🎊").setMessage(message)
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("🎊 انتهت المباراة! 🎊")
+            .setMessage(message+"\\n\\nراح تبدأ مباراة جديدة تلقائياً بعد 8 ثواني.")
             .setCancelable(false)
-            .setPositiveButton("مباراة جديدة",(d,w)->resetMatch())
-            .setNegativeButton("إغلاق",null).show();
+            .setPositiveButton("ابدأ مباراة جديدة",(d,w)->resetMatch())
+            .create();
+        dialog.show();
+        resetAfterWin=()->{if(gameFinished){if(dialog.isShowing())dialog.dismiss();resetMatch();}};
+        timerHandler.postDelayed(resetAfterWin,8000);
     }
     void resetMatch(){
+        if(resetAfterWin!=null){timerHandler.removeCallbacks(resetAfterWin);resetAfterWin=null;}
         scores[0]=scores[1]=0;gameFinished=false;history.clear();undoStack.clear();
         matchStartMs=System.currentTimeMillis();matchEndMs=0L;save();refresh();updateTimer();
         Toast.makeText(this,"بدأت مباراة جديدة — بالتوفيق!",Toast.LENGTH_SHORT).show();
