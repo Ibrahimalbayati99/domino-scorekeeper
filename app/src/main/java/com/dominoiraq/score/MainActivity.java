@@ -98,9 +98,9 @@ public class MainActivity extends Activity {
         targetGroup=new RadioGroup(this); targetGroup.setOrientation(RadioGroup.HORIZONTAL);
         RadioButton r101=new RadioButton(this);r101.setId(101);r101.setText("101 نقطة");r101.setTextColor(Color.WHITE);
         RadioButton r150=new RadioButton(this);r150.setId(150);r150.setText("150 نقطة");r150.setTextColor(Color.WHITE);
-        r101.setButtonTintList(android.content.res.ColorStateList.valueOf(gold));r151.setButtonTintList(android.content.res.ColorStateList.valueOf(gold));
-        targetGroup.addView(r101);targetGroup.addView(r151);targetGroup.check(target);targetLine.addView(targetGroup);
-        targetGroup.setOnCheckedChangeListener((g,id)->{if(id==101||id==151){target=id;save();refresh();}});
+        r101.setButtonTintList(android.content.res.ColorStateList.valueOf(gold));r150.setButtonTintList(android.content.res.ColorStateList.valueOf(gold));
+        targetGroup.addView(r101);targetGroup.addView(r150);targetGroup.check(target);targetLine.addView(targetGroup);
+        targetGroup.setOnCheckedChangeListener((g,id)->{if(id==101||id==150){target=id;save();refresh();if(!gameFinished&&winnerIndex()>=0)finishGame(winnerIndex());}});
         gap(root,14);
 
         LinearLayout cards=row(); cards.setGravity(Gravity.CENTER); root.addView(cards);
