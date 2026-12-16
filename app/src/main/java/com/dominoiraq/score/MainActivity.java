@@ -43,9 +43,9 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(bg); getWindow().setNavigationBarColor(bg);
         prefs=getSharedPreferences("domino",MODE_PRIVATE);
         scores[0]=prefs.getInt("s0",0); scores[1]=prefs.getInt("s1",0); target=prefs.getInt("target",150); if(target!=101&&target!=150)target=150;
-        gameFinished=scores[0]>=target||scores[1]>=target;
+        gameFinished=scores[0]>=winningScore()||scores[1]>=winningScore();
         try{tones=new ToneGenerator(AudioManager.STREAM_MUSIC,75);}catch(Exception ignored){}
-        announcer=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS){try{announcer.setLanguage(new Locale("ar","IQ"));announcer.setSpeechRate(0.98f);announcer.setPitch(0.86f);}catch(Exception ignored){}}});
+        announcer=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS){try{int languageResult=announcer.setLanguage(new Locale("ar","IQ"));if(languageResult==TextToSpeech.LANG_NOT_SUPPORTED||languageResult==TextToSpeech.LANG_MISSING_DATA)announcer.setLanguage(new Locale("ar"));announcer.setSpeechRate(0.90f);announcer.setPitch(0.74f);}catch(Exception ignored){}}});
         buildUi(); refresh();
         if(gameFinished){final int w=winnerIndex();new Handler(Looper.getMainLooper()).post(()->showWinnerDialog(w));}
     }
@@ -151,12 +151,13 @@ public class MainActivity extends Activity {
         history.add((history.size()+1)+" | "+name+" | "+(sign>0?"+":"−")+n+" | "+scores[team]);
         inputs[team].setText("");save();refresh();
         if(sign>0){
-            announce("انضافت "+n+" نقطة لفريق "+name+". صار رصيدكم "+scores[team]+" نقطة.");
-            if(scores[team]>=target)finishGame(team);
+            announce("انضافت "+n+" نقطة لفريق "+name+". هسه صار رصيدكم "+scores[team]+" نقطة.");
+            if(scores[team]>=winningScore())finishGame(team);
         }
     }
     String teamName(int team){String n=names[team].getText().toString().trim();return n.isEmpty()?"الفريق "+(team+1):n;}
-    int winnerIndex(){if(scores[0]>=target)return 0;if(scores[1]>=target)return 1;return -1;}
+    int winningScore(){return target==150?151:101;}
+    int winnerIndex(){if(scores[0]>=winningScore())return 0;if(scores[1]>=winningScore())return 1;return -1;}
     void announce(String message){
         if(tones!=null)try{tones.startTone(ToneGenerator.TONE_PROP_BEEP,130);}catch(Exception ignored){}
         if(announcer!=null)try{announcer.speak(message,TextToSpeech.QUEUE_FLUSH,null,"domino_score");}catch(Exception ignored){}
@@ -166,7 +167,7 @@ public class MainActivity extends Activity {
         gameFinished=true;save();refresh();
         int loser=1-winner;
         String win=teamName(winner),lose=teamName(loser);
-        String speech="مبروك "+win+"، فزتوا بالمباراة! النتيجة "+scores[winner]+" مقابل "+scores[loser]+". فريق "+lose+"، حظ أوفر بالمرة الجاية.";
+        String speech="مبروك "+win+"، عاشت إيدكم! فزتوا بالمباراة. النتيجة "+scores[winner]+" مقابل "+scores[loser]+". فريق "+lose+"، حظ أوفر بالمرة الجاية.";
         if(tones!=null)try{tones.startTone(ToneGenerator.TONE_PROP_ACK,650);}catch(Exception ignored){}
         if(announcer!=null)try{announcer.speak(speech,TextToSpeech.QUEUE_ADD,null,"domino_winner");}catch(Exception ignored){}
         showWinnerDialog(winner);
@@ -185,7 +186,7 @@ public class MainActivity extends Activity {
         Toast.makeText(this,"بدأت مباراة جديدة — بالتوفيق!",Toast.LENGTH_SHORT).show();
     }
     void undo(){if(undoStack.isEmpty()){Toast.makeText(this,"لا توجد خطوة للتراجع",Toast.LENGTH_SHORT).show();return;}
-        int[] old=undoStack.remove(undoStack.size()-1);scores[0]=old[0];scores[1]=old[1];if(!history.isEmpty())history.remove(history.size()-1);gameFinished=scores[0]>=target||scores[1]>=target;save();refresh();}
+        int[] old=undoStack.remove(undoStack.size()-1);scores[0]=old[0];scores[1]=old[1];if(!history.isEmpty())history.remove(history.size()-1);gameFinished=scores[0]>=winningScore()||scores[1]>=winningScore();save();refresh();}
     void save(){prefs.edit().putInt("s0",scores[0]).putInt("s1",scores[1]).putInt("target",target).apply();}
     @Override protected void onDestroy(){super.onDestroy();if(announcer!=null){announcer.stop();announcer.shutdown();}if(tones!=null)tones.release();}
     void refresh(){
