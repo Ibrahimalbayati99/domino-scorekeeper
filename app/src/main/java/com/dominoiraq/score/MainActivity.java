@@ -12,6 +12,12 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.*;
 import android.text.InputType;
+import android.speech.tts.TextToSpeech;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
+import android.os.Handler;
+import android.os.Looper;
+import java.util.Locale;
 import android.text.TextWatcher;
 import android.text.Editable;
 import java.util.ArrayList;
@@ -25,7 +31,10 @@ public class MainActivity extends Activity {
     ArrayList<String> history=new ArrayList<>();
     ArrayList<int[]> undoStack=new ArrayList<>();
     SharedPreferences prefs;
-    int target=151;
+    int target=150;
+    TextToSpeech announcer;
+    ToneGenerator tones;
+    boolean gameFinished=false;
     final int bg=Color.rgb(5,9,15), panel=Color.rgb(13,20,29), gold=Color.rgb(238,184,75);
     final int blue=Color.rgb(8,66,126), red=Color.rgb(125,15,13);
 
@@ -33,8 +42,12 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         getWindow().setStatusBarColor(bg); getWindow().setNavigationBarColor(bg);
         prefs=getSharedPreferences("domino",MODE_PRIVATE);
-        scores[0]=prefs.getInt("s0",0); scores[1]=prefs.getInt("s1",0); target=prefs.getInt("target",151);
+        scores[0]=prefs.getInt("s0",0); scores[1]=prefs.getInt("s1",0); target=prefs.getInt("target",150); if(target!=101&&target!=150)target=150;
+        gameFinished=scores[0]>=target||scores[1]>=target;
+        try{tones=new ToneGenerator(AudioManager.STREAM_MUSIC,75);}catch(Exception ignored){}
+        announcer=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS){try{announcer.setLanguage(new Locale("ar"));announcer.setSpeechRate(0.92f);}catch(Exception ignored){}}});
         buildUi(); refresh();
+        if(gameFinished){final int w=winnerIndex();new Handler(Looper.getMainLooper()).post(()->showWinnerDialog(w));}
     }
     int dp(float value){ return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
     GradientDrawable shape(int color,int stroke,int radius){
@@ -84,7 +97,7 @@ public class MainActivity extends Activity {
         targetLine.addView(txt("🏆 نقاط الفوز",17,Color.WHITE,true),new LinearLayout.LayoutParams(dp(0),dp(48),1));
         targetGroup=new RadioGroup(this); targetGroup.setOrientation(RadioGroup.HORIZONTAL);
         RadioButton r101=new RadioButton(this);r101.setId(101);r101.setText("101 نقطة");r101.setTextColor(Color.WHITE);
-        RadioButton r151=new RadioButton(this);r151.setId(151);r151.setText("151 نقطة");r151.setTextColor(Color.WHITE);
+        RadioButton r150=new RadioButton(this);r150.setId(150);r150.setText("150 نقطة");r150.setTextColor(Color.WHITE);
         r101.setButtonTintList(android.content.res.ColorStateList.valueOf(gold));r151.setButtonTintList(android.content.res.ColorStateList.valueOf(gold));
         targetGroup.addView(r101);targetGroup.addView(r151);targetGroup.check(target);targetLine.addView(targetGroup);
         targetGroup.setOnCheckedChangeListener((g,id)->{if(id==101||id==151){target=id;save();refresh();}});
@@ -117,7 +130,7 @@ public class MainActivity extends Activity {
         TextView undo=action("↶\nتراجع",15),round=action("⟳\nجولة جديدة",15),match=action("＋\nمباراة جديدة",15),save=action("▣\nحفظ النتيجة",15);
         for(TextView a:new TextView[]{undo,round,match,save}){LinearLayout.LayoutParams p=weight();p.setMargins(dp(2),dp(0),dp(2),dp(0));actions.addView(a,p);}
         undo.setOnClickListener(v->undo());round.setOnClickListener(v->{inputs[0].setText("0");inputs[1].setText("0");Toast.makeText(this,"أدخل نقاط الجولة الجديدة",Toast.LENGTH_SHORT).show();});
-        match.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("مباراة جديدة").setMessage("تصفير نقاط الفريقين وبدء مباراة جديدة؟").setNegativeButton("إلغاء",null).setPositiveButton("نعم",(d,w)->{scores[0]=scores[1]=0;history.clear();undoStack.clear();save();refresh();}).show());
+        match.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("مباراة جديدة").setMessage("تصفير نقاط الفريقين وبدء مباراة جديدة؟").setNegativeButton("إلغاء",null).setPositiveButton("نعم",(d,w)->resetMatch()).show());
         save.setOnClickListener(v->{save();Toast.makeText(this,"تم حفظ النتيجة على الجهاز",Toast.LENGTH_SHORT).show();});
         gap(root,12);root.addView(txt("━━  سجل الجولات  ━━",19,gold,true));
         historyBox=col();historyBox.setPadding(dp(8),dp(6),dp(8),dp(6));historyBox.setBackground(shape(panel,0xFF485361,16));root.addView(historyBox);
@@ -128,18 +141,53 @@ public class MainActivity extends Activity {
         info.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("حول التطبيق").setMessage("حساب الدومنه\nحاسبة نقاط الدومينو\nصنع في طوزخورماتو").setPositiveButton("إغلاق",null).show());
     }
     void apply(int team,int sign){
-        String s=inputs[team].getText().toString().trim();int n;
-        try{n=Integer.parseInt(s);}catch(Exception e){inputs[team].setError("أدخل عدد النقاط");return;}
+        if(gameFinished){Toast.makeText(this,"انتهت المباراة — ابدأ مباراة جديدة",Toast.LENGTH_SHORT).show();return;}
+        String value=inputs[team].getText().toString().trim();int n;
+        try{n=Integer.parseInt(value);}catch(Exception e){inputs[team].setError("أدخل عدد النقاط");return;}
         if(n<=0){inputs[team].setError("أدخل رقماً أكبر من صفر");return;}
         if(sign<0&&scores[team]<n){Toast.makeText(this,"النقاط لا يمكن أن تصبح سالبة",Toast.LENGTH_SHORT).show();return;}
         undoStack.add(new int[]{scores[0],scores[1]});scores[team]+=sign*n;
-        String name=names[team].getText().toString().trim();if(name.isEmpty())name="الفريق "+(team+1);
+        String name=teamName(team);
         history.add((history.size()+1)+" | "+name+" | "+(sign>0?"+":"−")+n+" | "+scores[team]);
         inputs[team].setText("0");save();refresh();
+        if(sign>0){
+            announce("تمت إضافة "+n+" نقطة إلى "+name+". أصبح رصيد الفريق "+scores[team]+" نقطة.");
+            if(scores[team]>=target)finishGame(team);
+        }
+    }
+    String teamName(int team){String n=names[team].getText().toString().trim();return n.isEmpty()?"الفريق "+(team+1):n;}
+    int winnerIndex(){if(scores[0]>=target)return 0;if(scores[1]>=target)return 1;return -1;}
+    void announce(String message){
+        if(tones!=null)try{tones.startTone(ToneGenerator.TONE_PROP_BEEP,130);}catch(Exception ignored){}
+        if(announcer!=null)try{announcer.speak(message,TextToSpeech.QUEUE_FLUSH,null,"domino_score");}catch(Exception ignored){}
+    }
+    void finishGame(int winner){
+        if(gameFinished)return;
+        gameFinished=true;save();refresh();
+        int loser=1-winner;
+        String win=teamName(winner),lose=teamName(loser);
+        String speech="مبروك "+win+". لقد فزتم بالمباراة. النتيجة النهائية: "+scores[winner]+" مقابل "+scores[loser]+". "+lose+"، حظا أوفر في المباراة القادمة.";
+        if(tones!=null)try{tones.startTone(ToneGenerator.TONE_PROP_ACK,650);}catch(Exception ignored){}
+        if(announcer!=null)try{announcer.speak(speech,TextToSpeech.QUEUE_ADD,null,"domino_winner");}catch(Exception ignored){}
+        showWinnerDialog(winner);
+    }
+    void showWinnerDialog(int winner){
+        if(winner<0)return;
+        String win=teamName(winner),lose=teamName(1-winner);
+        String message="🏆 مبروك "+win+"!\n\nالفائز: "+scores[winner]+" نقطة\n"+lose+": "+scores[1-winner]+" نقطة\n\n🎉 أحسنتم!\n"+lose+" — حظاً أوفر بالمباراة القادمة.";
+        new AlertDialog.Builder(this).setTitle("🎊 انتهت المباراة! 🎊").setMessage(message)
+            .setCancelable(false)
+            .setPositiveButton("مباراة جديدة",(d,w)->resetMatch())
+            .setNegativeButton("إغلاق",null).show();
+    }
+    void resetMatch(){
+        scores[0]=scores[1]=0;gameFinished=false;history.clear();undoStack.clear();save();refresh();
+        Toast.makeText(this,"بدأت مباراة جديدة — بالتوفيق!",Toast.LENGTH_SHORT).show();
     }
     void undo(){if(undoStack.isEmpty()){Toast.makeText(this,"لا توجد خطوة للتراجع",Toast.LENGTH_SHORT).show();return;}
-        int[] old=undoStack.remove(undoStack.size()-1);scores[0]=old[0];scores[1]=old[1];if(!history.isEmpty())history.remove(history.size()-1);save();refresh();}
+        int[] old=undoStack.remove(undoStack.size()-1);scores[0]=old[0];scores[1]=old[1];if(!history.isEmpty())history.remove(history.size()-1);gameFinished=scores[0]>=target||scores[1]>=target;save();refresh();}
     void save(){prefs.edit().putInt("s0",scores[0]).putInt("s1",scores[1]).putInt("target",target).apply();}
+    @Override protected void onDestroy(){super.onDestroy();if(announcer!=null){announcer.stop();announcer.shutdown();}if(tones!=null)tones.release();}
     void refresh(){
         if(scoreViews[0]==null)return;
         for(int i=0;i<2;i++){scoreViews[i].setText(String.valueOf(scores[i]));TextView n=(TextView)names[i].getTag();if(n!=null){String s=names[i].getText().toString().trim();n.setText(s.isEmpty()?"فريق "+(i+1):s);}}
@@ -147,7 +195,6 @@ public class MainActivity extends Activity {
         historyBox.addView(txt("الجولة                         الفريق                    النقاط",13,gold,true));
         if(history.isEmpty())historyBox.addView(txt("لا توجد جولات مسجلة بعد",14,0xFFB9C2CE,false));
         else for(int i=history.size()-1;i>=0;i--)historyBox.addView(txt(history.get(i),14,Color.WHITE,false));
-        String winner=scores[0]>=target?(names[0].getText().toString().trim().isEmpty()?"الفريق الأول":names[0].getText().toString()):scores[1]>=target?(names[1].getText().toString().trim().isEmpty()?"الفريق الثاني":names[1].getText().toString()):"";
-        if(!winner.isEmpty())Toast.makeText(this,"🏆 الفائز: "+winner,Toast.LENGTH_LONG).show();
+
     }
 }
